@@ -1,0 +1,2 @@
+# QuestNest Render Studio Cloud
+Static GitHub Pages client for the separate QuestNest Manim renderer repo. Upload these files at the root of a GitHub Pages repository, enable Pages (main / root). Never add private Python scripts, assets, API keys or tokens to this public repository. Runtime access uses an in-memory fine-grained token scoped only to the renderer repository (Contents read/write, Actions read/write). No token is stored.

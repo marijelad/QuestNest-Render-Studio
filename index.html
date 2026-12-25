@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="sr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>QuestNest Render Studio | Cloud Edition</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+<header class="mast">
+  <div class="brand"><span class="logo">Q<span>↗</span></span><div><b>QuestNest</b><small>RENDER STUDIO / CLOUD</small></div></div>
+  <div class="connection"><span id="connectionDot" class="dot"></span><span id="connectionState">Nije povezan</span><button id="disconnect" class="ghost" hidden>Odjava</button></div>
+</header>
+<main>
+  <section class="hero">
+    <div><p class="eyebrow">AUTONOMNI VIDEO RENDERER • V2.0</p><h1>Od Python skripte<br>do <em>MP4 videa.</em></h1><p class="intro">Učitaj Manim lekcije, pokreni renderovanje u GitHub oblaku i preuzmi rezultate. Računar može biti isključen nakon pokretanja zadatka.</p></div>
+    <div class="cloud-card"><span class="badge">0 AI poziva</span><div class="flow"><span>01<br><b>Upload</b></span><i>→</i><span>02<br><b>GitHub</b></span><i>→</i><span>03<br><b>MP4 ZIP</b></span></div><p>Bez VS Code • Bez lokalnog Python-a • Bez AI ključeva</p></div>
+  </section>
+  <section class="metrics" aria-label="Status zadataka">
+    <article><span>Prikazano zadataka</span><b id="countTotal">—</b></article>
+    <article><span>U redu / obrada</span><b id="countActive">—</b></article>
+    <article><span>Uspešno</span><b class="teal" id="countOK">—</b></article>
+    <article><span>Neuspešno / ostalo</span><b id="countBad">—</b></article>
+  </section>
+  <div class="grid">
+    <section class="panel" id="connectionPanel">
+      <p class="eyebrow">KORAK 01</p><h2>Poveži GitHub</h2>
+      <p class="muted">Unesi privatni render repository, ne repository web sajta.</p>
+      <form id="connectForm" autocomplete="off">
+        <label for="repo">Repository (OWNER/REPO)</label><input id="repo" placeholder="tvoje-ime/QuestNest-Manim-Renderer" required maxlength="150" spellcheck="false">
+        <label for="token">Fine-grained GitHub token</label><input id="token" type="password" placeholder="github_pat_…" required autocomplete="new-password" spellcheck="false">
+        <button class="primary full" id="connectBtn" type="submit">Poveži repository</button>
+      </form>
+      <p class="small">Token je samo u memoriji ove kartice i šalje se isključivo GitHub API-ju. Ne čuva se u fajlu, repozitorijumu niti browser storage-u. Ne koristi klasični PAT. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Napravi token ↗</a></p>
+      <div id="repoInfo" class="notice" hidden></div>
+    </section>
+    <section class="panel" id="renderPanel">
+      <p class="eyebrow">KORAK 02</p><h2>Nov render zadatak</h2>
+      <p class="muted">Jedan PY, više PY, ZIP sa svim resursima ili kompletan folder.</p>
+      <form id="renderForm">
+        <div class="two">
+          <div><label for="mode">Izvor</label><select id="mode"><option value="upload">Učitaj fajlove</option><option value="existing">Postojeće u repository-u</option></select></div>
+          <div><label for="title">Naziv zadatka (opciono)</label><input id="title" maxlength="100" placeholder="Year 9 • Algebra"></div>
+        </div>
+        <div id="uploadArea">
+          <div id="drop" tabindex="0" class="drop"><b>Prevuci fajlove ovde</b><span>PY / ZIP / prateći resursi</span><div class="row"><button type="button" id="chooseFiles" class="secondary">Izaberi fajlove</button><button type="button" id="chooseFolder" class="secondary">Izaberi folder</button></div></div>
+          <input type="file" id="files" multiple hidden>
+          <input type="file" id="folder" webkitdirectory multiple hidden>
+          <div id="fileList" class="filelist"></div>
+          <p class="small">Do 50 MiB po fajlu, 200 MiB ukupno, 200 fajlova po zadatku. Za veće serije koristi ZIP-ove. Fajlovi se čuvaju u posebnoj Git grani.</p>
+          <button type="button" id="clearFiles" class="ghost" hidden>Ukloni iz izbora</button>
+        </div>
+        <div id="existingArea" hidden><label for="source">Putanja unutar input/</label><input id="source" value="example.py" placeholder="Year9.zip"><p class="small">Za prvi test izaberi example.py. Prazno polje renderuje kompletan input/.</p></div>
+        <div class="two">
+          <div><label for="resolution">Rezolucija</label><select id="resolution"><option value="854,480">480p Preview</option><option value="1280,720">720p HD</option><option value="1920,1080" selected>1080p Full HD</option><option value="2560,1440">1440p 2K</option><option value="3840,2160">2160p 4K</option><option value="1080,1920">1080 × 1920 Shorts</option></select></div>
+          <div><label for="fps">FPS</label><select id="fps"><option value="15">15</option><option value="30" selected>30</option><option value="60">60</option></select></div>
+          <div><label for="shards">GitHub runneri</label><select id="shards"><option value="1">1</option><option value="2">2</option><option value="4">4</option><option value="8">8</option></select></div>
+          <div><label for="workers">Procesi po runneru</label><select id="workers"><option value="1" selected>1 (preporuka)</option><option value="2">2</option><option value="4">4</option></select></div>
+        </div>
+        <label for="scene">Određena Manim scena (opciono)</label><input id="scene" placeholder="NazivKlase" maxlength="100">
+        <label class="check"><input type="checkbox" id="force"> Forsiraj render; ne koristi checkpoint</label>
+        <div id="publicWarning" class="notice danger" hidden><label class="check"><input type="checkbox" id="publicOK"> Razumem da je izabrani render repository javan i da će moji ulazi i rezultati biti dostupni javnosti.</label></div>
+        <button id="launch" class="primary full" type="submit" disabled>Pokreni u oblaku ↗</button>
+        <p id="operationStatus" class="small" role="status" aria-live="polite"></p>
+        <p class="small">GitHub Actions potrošnja zavisi od plana. Koristi samo pouzdane Python skripte.</p>
+      </form>
+    </section>
+  </div>
+  <section class="panel status-panel">
+    <div class="section-head"><div><p class="eyebrow">KORAK 03</p><h2>Red zadataka i rezultati</h2><p class="muted">Statusi dolaze iz GitHub Actions. Ovo nije lokalni red.</p></div><button id="refresh" class="secondary" disabled>Osveži ↻</button></div>
+    <div id="message" role="status" aria-live="polite" class="notice hidden"></div>
+    <div id="pending" class="notice" hidden></div>
+    <div id="runs" class="runs"><p class="empty">Poveži GitHub da vidiš istoriju renderovanja.</p></div>
+    <div class="footer-row"><button id="moreRuns" class="ghost" hidden>Učitaj starije zadatke</button><a id="actionsLink" href="https://github.com" target="_blank" rel="noopener noreferrer" hidden>Otvori GitHub Actions ↗</a><span class="small" id="lastRefresh">Automatsko osvežavanje: 20 s dok je kartica otvorena.</span></div>
+  </section>
+  <footer><span>QUESTNEST / CLOUD EDITION</span><span>GitHub Pages + Actions • Python + Manim • FFmpeg</span></footer>
+</main>
+</body>
+</html>

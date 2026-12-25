@@ -1,0 +1,302 @@
+"use strict";
+(() => {
+  const $ = id => document.getElementById(id);
+  const state = { token: "", slug: "", repo: null, workflow: null, files: [], runs: [], page: 1, busy: false, refreshing: false, artifactCache: new Map(), timer: null, pending: null };
+  const API = "https://api.github.com";
+  const API_VERSION = "2026-03-10";
+  const MiB = 1024 * 1024;
+  const FILE_EXT = /\.(py|zip|png|jpe?g|webp|svg|gif|bmp|ico|wav|mp3|m4a|flac|ogg|aac|ttf|otf|woff2?|json|csv|tsv|txt|md|tex|cfg|yaml|yml|toml|npy|npz|mp4|mov|webm|pdf)$/i;
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const escPath = s => s.split("/").map(encodeURIComponent).join("/");
+  function el(tag, className, text) { const node = document.createElement(tag); if (className) node.className = className; if (text !== undefined) node.textContent = text; return node; }
+  function link(label, href, className = "") { const a = el("a", className, label); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; return a; }
+  function action(label, fn, className = "secondary") { const b = el("button", className, label); b.type = "button"; b.addEventListener("click", fn); return b; }
+  function size(n) { return n >= MiB ? (n / MiB).toFixed(1) + " MiB" : (n / 1024).toFixed(1) + " KiB"; }
+  function message(text, type = "") {
+    const m = $("message"); m.textContent = text; m.className = "notice " + (text ? type : "hidden");
+    $("operationStatus").textContent = text;
+  }
+  function pendingInfo(text) {
+    $("pending").textContent = text || ""; $("pending").hidden = !text;
+  }
+  function redact(s) { let text = String(s || ""); if (state.token) text = text.split(state.token).join("[redacted]"); return text.replace(/github_pat_[A-Za-z0-9_]+/g, "[redacted]").slice(0, 600); }
+  class ApiError extends Error {
+    constructor(status, detail) { super("GitHub " + status + ": " + detail); this.status = status; }
+  }
+  async function api(path, method = "GET", data) {
+    if (!state.token) throw new Error("Prvo poveži GitHub.");
+    if (!path.startsWith("/repos/" + state.slug + "/") && path !== "/repos/" + state.slug) throw new Error("Nedozvoljena API putanja.");
+    let res;
+    try {
+      res = await fetch(API + path, {
+        method, mode: "cors", credentials: "omit", redirect: "error", cache: "no-store",
+        headers: { "Accept": "application/vnd.github+json", "Authorization": "Bearer " + state.token, "X-GitHub-Api-Version": API_VERSION, ...(data !== undefined ? {"Content-Type":"application/json"} : {}) },
+        ...(data !== undefined ? {body: JSON.stringify(data)} : {})
+      });
+    } catch {
+      throw new Error("GitHub API nije dostupan ili je veza prekinuta. Proveri stanje na GitHub-u pre ponovnog pokretanja.");
+    }
+    if (res.status === 204) return null;
+    let body;
+    try { body = await res.json(); } catch { body = null; }
+    if (!res.ok) {
+      const detail = redact(body?.message || res.statusText);
+      const hint = res.status === 401 ? " Proveri token ili datum isteka." : res.status === 403 ? " Proveri dozvole Contents/Actions i GitHub kvote." : res.status === 404 ? " Proveri OWNER/REPO, dozvolu tokena i render.yml." : res.status === 429 ? " Previše zahteva; sačekaj pa proveri stanje." : "";
+      throw new ApiError(res.status, detail + hint);
+    }
+    return body;
+  }
+  function endpoint(part) { return "/repos/" + state.slug + part; }
+  function repoURL() { return "https://github.com/" + state.slug; }
+  function workflowPath() { return "/actions/workflows/" + encodeURIComponent(String(state.workflow.id)); }
+  function runURL(run) { return repoURL() + "/actions/runs/" + encodeURIComponent(String(run.id)); }
+  function active(run) { return run.status !== "completed"; }
+  function setBusy(value) {
+    state.busy = value;
+    $("connectBtn").disabled = value;
+    $("disconnect").disabled = value;
+    $("launch").disabled = value || !state.workflow;
+    $("refresh").disabled = value || !state.workflow;
+  }
+  async function connect(ev) {
+    ev.preventDefault();
+    if (state.busy) return;
+    const repo = $("repo").value.trim().replace(/^https:\/\/github\.com\//i,"").replace(/\/$/,"");
+    const token = $("token").value.trim();
+    if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo) || /\/(?:\.|\.\.)$/.test(repo)) return message("Unesi repository kao OWNER/REPO.", "danger");
+    if (!token.startsWith("github_pat_")) return message("Koristi fine-grained personal access token (github_pat_…).", "danger");
+    setBusy(true); disconnect(false);
+    state.slug = repo; state.token = token;
+    $("token").value = "";
+    try {
+      state.repo = await api(endpoint(""));
+      if (state.repo.archived || state.repo.disabled) throw new Error("Repository je arhiviran ili onemogućen.");
+      state.workflow = await api(endpoint("/actions/workflows/render.yml"));
+      if (state.workflow.state !== "active") throw new Error("Workflow nije aktivan. Uključi Actions i proveri render.yml.");
+      $("connectionDot").classList.add("connected");
+      $("connectionState").textContent = "GitHub povezan";
+      $("disconnect").hidden = false;
+      $("repoInfo").hidden = false;
+      $("repoInfo").textContent = "Povezan: " + state.slug + " • " + (state.repo.private ? "Private" : "Public") + " • grana " + state.repo.default_branch;
+      $("publicWarning").hidden = !!state.repo.private;
+      $("publicOK").checked = false;
+      $("actionsLink").hidden = false; $("actionsLink").href = repoURL() + "/actions";
+      message("Repository i QuestNest workflow su pronađeni. Spremno za rad.", "success");
+      await refresh(true);
+      state.timer = setInterval(() => { if (!document.hidden && !state.busy) refresh(true, true); }, 20000);
+    } catch(e) {
+      const detail = redact(e.message); disconnect(false); message(detail, "danger");
+    } finally { setBusy(false); }
+  }
+  function disconnect(resetMessage = true) {
+    if (state.timer) clearInterval(state.timer);
+    Object.assign(state, {token:"",slug:"",repo:null,workflow:null,runs:[],page:1,timer:null,pending:null});
+    state.artifactCache.clear(); $("token").value = "";
+    $("connectionDot").classList.remove("connected"); $("connectionState").textContent = "Nije povezan";
+    $("disconnect").hidden = true; $("repoInfo").hidden = true; $("actionsLink").hidden = true; $("publicWarning").hidden = true; $("publicOK").checked = false;
+    $("launch").disabled = true; $("refresh").disabled = true; $("moreRuns").hidden = true;
+    pendingInfo(""); renderRuns();
+    if (resetMessage) message("Token je uklonjen iz memorije kartice. Već pokrenuti GitHub zadaci nastavljaju se u oblaku.");
+  }
+  function normPath(raw) {
+    if (typeof raw !== "string" || raw.length > 500 || raw.includes("\\") || raw.startsWith("/") || /[\u0000-\u001f\u007f:]/.test(raw)) throw new Error("Nedozvoljena putanja: " + raw);
+    const parts = raw.split("/");
+    if (parts.some(p => !p || p === "." || p === ".." || p.startsWith(".") || p.length > 150)) throw new Error("Nedozvoljena putanja: " + raw);
+    return parts.join("/");
+  }
+  function validateFiles(files, requireScript = true) {
+    if (!files.length) throw new Error("Izaberi najmanje jedan fajl.");
+    if (files.length > 200) throw new Error("Najviše 200 fajlova po zadatku; koristi ZIP.");
+    let total = 0; const seen = new Set(); let scripts = 0;
+    const result = files.map(file => {
+      const path = normPath(file.webkitRelativePath || file.name);
+      if (!FILE_EXT.test(path)) throw new Error("Nepodržana ekstenzija: " + path + ". Učitaj ZIP sa resursima.");
+      if (/\.(py|zip)$/i.test(path)) scripts++;
+      if (file.size <= 0 || file.size > 50 * MiB) throw new Error(path + ": fajl je prazan ili veći od 50 MiB.");
+      if (seen.has(path.toLocaleLowerCase("en-US"))) throw new Error("Duplirana putanja: " + path);
+      seen.add(path.toLocaleLowerCase("en-US")); total += file.size;
+      if (total > 200 * MiB) throw new Error("Ukupno najviše 200 MiB po zadatku.");
+      return {file, path};
+    });
+    if (requireScript && !scripts) throw new Error("Dodaj najmanje jednu PY skriptu ili ZIP arhivu.");
+    return result;
+  }
+  function showFiles() {
+    const list = $("fileList"); list.replaceChildren();
+    for (const f of state.files.slice(0,12)) {
+      const div=el("div","file-row"); div.append(el("span","",f.path),el("span","",size(f.file.size))); list.append(div);
+    }
+    if (state.files.length > 12) list.append(el("p","small","… i još " + (state.files.length-12) + " fajlova"));
+    if (state.files.length) list.append(el("p","small",state.files.length + " fajlova • " + size(state.files.reduce((sum,v)=>sum+v.file.size,0))));
+    $("clearFiles").hidden = !state.files.length;
+  }
+  function choose(list) {
+    if (state.busy) return;
+    try { state.files = validateFiles(Array.from(list), false); showFiles(); message("Fajlovi izabrani. Još nisu poslati na GitHub."); }
+    catch(e) { state.files=[]; showFiles(); message(redact(e.message), "danger"); }
+  }
+  function modeChanged() { const upload = $("mode").value === "upload"; $("uploadArea").hidden = !upload; $("existingArea").hidden = upload; }
+  async function base64(file) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = "";
+    for (let i=0; i<bytes.length; i+=32768) binary += String.fromCharCode(...bytes.subarray(i, i+32768));
+    return btoa(binary);
+  }
+  function jobID() { return new Date().toISOString().replace(/[-:.TZ]/g,"").slice(0,14) + "-" + crypto.randomUUID().slice(0,8); }
+  async function uploadJob(files, title) {
+    const job = jobID(), source = "web-jobs/" + job, branch = "qn-web/" + job;
+    const ref = await api(endpoint("/git/ref/heads/" + escPath(state.repo.default_branch)));
+    const parent = ref.object.sha;
+    const commit = await api(endpoint("/git/commits/" + encodeURIComponent(parent)));
+    const tree = [];
+    for (let i=0; i<files.length; i++) {
+      const item = files[i];
+      message("Upload " + (i+1) + "/" + files.length + ": " + item.path + ". Ne zatvaraj karticu dok GitHub ne prihvati pokretanje.");
+      const blob = await api(endpoint("/git/blobs"), "POST", {content:await base64(item.file),encoding:"base64"});
+      tree.push({path:"input/"+source+"/"+item.path,mode:"100644",type:"blob",sha:blob.sha});
+      if (i+1 < files.length) await delay(850);
+    }
+    message("GitHub priprema izolovanu granu zadatka…");
+    const newTree = await api(endpoint("/git/trees"),"POST",{base_tree:commit.tree.sha,tree});
+    const newCommit= await api(endpoint("/git/commits"),"POST",{message:"QuestNest job: "+title,tree:newTree.sha,parents:[parent]});
+    const refName = "refs/heads/"+branch;
+    // Ref creation is the only branch write; no shared branch is overwritten.
+    state.pending={branch,source,sha:newCommit.sha,confirmed:false};
+    await api(endpoint("/git/refs"),"POST",{ref:refName,sha:newCommit.sha});
+    state.pending.confirmed=true;
+    return {branch,source,sha:newCommit.sha,confirmed:true};
+  }
+  function profile(title, source) {
+    const scene = $("scene").value.trim();
+    if (scene && !/^[\p{L}_][\p{L}\p{N}_]*$/u.test(scene)) throw new Error("Scene mora biti Python naziv klase.");
+    return {title,source,resolution:$("resolution").value,fps:$("fps").value,shards:$("shards").value,workers:$("workers").value,scene,force:String($("force").checked)};
+  }
+  async function launch(ev) {
+    ev.preventDefault(); if (state.busy || !state.workflow) return;
+    if (!state.repo.private && !$("publicOK").checked) return message("Repozitorijum je javan. Potvrdi upozorenje ili koristi privatni repository.", "danger");
+    let prepared, title, inputs;
+    try {
+      const upload = $("mode").value === "upload";
+      if (upload) {
+        prepared = validateFiles(state.files.map(x=>x.file));
+        title = $("title").value.trim() || (prepared.length===1 ? prepared[0].file.name : prepared.length + " fajlova");
+        inputs = profile(title,"");
+      } else {
+        const raw=$("source").value.trim();
+        const source=raw ? normPath(raw) : "";
+        title=$("title").value.trim() || source || "Kompletan input";
+        inputs=profile(title,source);
+      }
+      if (!window.confirm("Pokreni " + title + " sa " + inputs.shards + " runner(a) i " + inputs.workers + " procesa po runneru? GitHub može trošiti Actions minute.")) return;
+    } catch(e) { return message(redact(e.message),"danger"); }
+    setBusy(true);
+    let branch = state.repo.default_branch, submitted = false;
+    state.pending=null; pendingInfo("");
+    try {
+      if (prepared) {
+        const job = await uploadJob(prepared,title); branch=job.branch; inputs.source=job.source;
+        state.pending=job; pendingInfo("Ulaz je sačuvan u grani " + branch + ". GitHub sada prima zahtev za render.");
+      }
+      message("Šaljem zahtev za renderovanje GitHub Actions-u…");
+      submitted = true;
+      const response = await api(endpoint(workflowPath()+"/dispatches"),"POST",{ref:branch,inputs});
+      const id=response?.workflow_run_id || response?.id;
+      state.pending=null;
+      pendingInfo("GitHub je prihvatio zahtev" + (id ? " • run #" + id : "") + ". Možeš zatvoriti karticu i isključiti računar. Status se može pojaviti sa kratkim zakašnjenjem.");
+      message("Zadatak je poslat u GitHub oblak.", "success");
+      state.files=[]; showFiles(); $("files").value=""; $("folder").value="";
+      await delay(1200);
+      await refresh(true, true);
+    } catch(e) {
+      message(redact(e.message),"danger");
+      const guidance = state.pending ? (state.pending.confirmed ? "Ulaz je sačuvan." : "Ulazna grana je možda sačuvana; proveri GitHub → Branches.") + " U GitHub Actions → QuestNest Render → Run workflow odaberi granu " + state.pending.branch + " i source " + state.pending.source + ". Prvo proveri da li je run već pokrenut." : (submitted ? "Zahtev je možda prihvaćen. Proveri Actions pre novog pokretanja." : "Nije potvrđeno da je render pokrenut. Proveri Actions i pokušaj ponovo.");
+      pendingInfo(guidance);
+    } finally { setBusy(false); }
+  }
+  function statusInfo(run) {
+    if (active(run)) return [{queued:"U redu",in_progress:"Renderuje se",waiting:"Čeka",requested:"Zatraženo",pending:"Na čekanju"}[run.status] || run.status, "active"];
+    return [{success:"Uspešno",failure:"Neuspešno",cancelled:"Otkazano",timed_out:"Timeout",skipped:"Preskočeno",action_required:"Potrebna akcija",neutral:"Neutralno"}[run.conclusion] || run.conclusion || "Završeno",run.conclusion==="success" ? "ok" : "bad"];
+  }
+  function renderRuns() {
+    const container=$("runs"); container.replaceChildren();
+    const total = state.workflow ? String(state.runs.length) : "—";
+    $("countTotal").textContent=total;
+    $("countActive").textContent=state.workflow ? String(state.runs.filter(active).length) : "—";
+    $("countOK").textContent=state.workflow ? String(state.runs.filter(r=>r.conclusion==="success").length) : "—";
+    $("countBad").textContent=state.workflow ? String(state.runs.filter(r=>!active(r) && r.conclusion!=="success").length) : "—";
+    if (!state.runs.length) { container.append(el("p","empty",state.workflow ? "Nema render zadataka. Pokreni prvi test." : "Poveži GitHub da vidiš istoriju renderovanja.")); return; }
+    for (const run of state.runs) {
+      const item=el("article","run");
+      const main=el("div");
+      main.append(el("strong","",run.display_title || run.name || "Render"),el("small","","#"+run.run_number+" • "+(run.head_branch || "")+" • "+new Date(run.created_at).toLocaleString("sr-Latn-RS")));
+      const [label,cls]=statusInfo(run);
+      const stat=el("div"); stat.append(el("span","status "+cls,label),el("small","","Pokušaj "+(run.run_attempt || 1)));
+      const buttons=el("div","run-actions");
+      buttons.append(link("GitHub ↗",runURL(run),"secondary"),action("Rezultati",()=>loadArtifacts(run,item)));
+      if(active(run)) buttons.append(action("Zaustavi",()=>runControl(run,"cancel","Zaustavi ovaj zadatak?"),"ghost"));
+      else if(run.conclusion!=="success") buttons.append(action("Ponovi neuspele",()=>runControl(run,"rerun-failed-jobs","Ponovi neuspele GitHub poslove?")));
+      else buttons.append(action("Ponovi",()=>runControl(run,"rerun","Ponovi ceo GitHub zadatak?"),"ghost"));
+      item.append(main,stat,buttons);container.append(item);
+      if(state.artifactCache.has(run.id)) showArtifacts(run,item,state.artifactCache.get(run.id));
+    }
+  }
+  async function refresh(reset=true,quiet=false) {
+    if(!state.workflow || state.refreshing) return;
+    state.refreshing=true;
+    const wf=state.workflow.id, slug=state.slug, page=reset ? 1 : state.page+1;
+    try {
+      const result=await api(endpoint(workflowPath()+"/runs?per_page=30&page="+page+"&event=workflow_dispatch"));
+      if(state.slug!==slug || state.workflow?.id!==wf) return;
+      const runs=result.workflow_runs || [];
+      if(reset) {
+        // Keep loaded older rows; replace updates with most recent page.
+        const ids=new Set(runs.map(r=>r.id)); state.runs=[...runs,...state.runs.filter(r=>!ids.has(r.id)&&state.page>1)];
+      } else { const ids=new Set(state.runs.map(r=>r.id)); state.runs.push(...runs.filter(r=>!ids.has(r.id))); state.page=page; }
+      $("moreRuns").hidden=(state.runs.length>=result.total_count || runs.length<30);
+      $("lastRefresh").textContent="Poslednje osvežavanje: "+new Date().toLocaleTimeString("sr-Latn-RS");
+      renderRuns();
+    } catch(e) { if(!quiet) message(redact(e.message),"danger"); }
+    finally { state.refreshing=false; }
+  }
+  function showArtifacts(run,item,artifacts) {
+    item.querySelector(".artifact-box")?.remove();
+    const box=el("div","artifact-box"); box.append(el("p","eyebrow","GITHUB ARTIFACTS"));
+    if(!artifacts.length) box.append(el("p","small","Nema dostupnih artefakata. Ako je posao još aktivan, proveri ponovo kasnije."));
+    for(const a of artifacts) {
+      const line=el("div","artifact-line"); line.append(el("span","",a.name+" • "+size(a.size_in_bytes || 0)+(a.expired ? " • istekao" : "")));
+      if(!a.expired) line.append(link("Preuzmi ZIP ↗",runURL(run)+"/artifacts/"+encodeURIComponent(String(a.id)),"secondary"));
+      box.append(line);
+    }
+    box.append(link("Ako preuzimanje ne počne, otvori run na GitHub-u ↗",runURL(run)));
+    item.append(box);
+  }
+  async function loadArtifacts(run,item) {
+    if(!state.workflow) return;
+    try {
+      const result=await api(endpoint("/actions/runs/"+encodeURIComponent(String(run.id))+"/artifacts?per_page=100"));
+      state.artifactCache.set(run.id,result.artifacts || []);
+      if(item.isConnected) showArtifacts(run,item,result.artifacts || []); else renderRuns();
+    } catch(e) { message(redact(e.message),"danger"); }
+  }
+  async function runControl(run,op,question) {
+    if(state.busy || !state.workflow || !window.confirm(question)) return;
+    setBusy(true);
+    try {
+      await api(endpoint("/actions/runs/"+encodeURIComponent(String(run.id))+"/"+op),"POST");
+      state.artifactCache.delete(run.id); message("GitHub je prihvatio zahtev. Status će se ažurirati.","success");
+      await delay(1000); await refresh(true);
+    } catch(e) { message(redact(e.message),"danger"); }
+    finally { setBusy(false); }
+  }
+  $("connectForm").addEventListener("submit",connect); $("disconnect").addEventListener("click",()=>disconnect());
+  $("renderForm").addEventListener("submit",launch); $("mode").addEventListener("change",modeChanged);
+  $("chooseFiles").addEventListener("click",()=> $("files").click()); $("chooseFolder").addEventListener("click",()=> $("folder").click());
+  $("files").addEventListener("change",e=>choose(e.target.files)); $("folder").addEventListener("change",e=>choose(e.target.files));
+  $("clearFiles").addEventListener("click",()=> { state.files=[]; $("files").value=""; $("folder").value=""; showFiles(); });
+  $("drop").addEventListener("dragover",e=> {e.preventDefault();$("drop").classList.add("drag");});
+  $("drop").addEventListener("dragleave",()=> $("drop").classList.remove("drag"));
+  $("drop").addEventListener("drop",e=> {e.preventDefault();$("drop").classList.remove("drag");choose(e.dataTransfer.files);});
+  $("drop").addEventListener("keydown",e=>{if(e.target===$("drop")&&(e.key==="Enter"||e.key===" ")){e.preventDefault();$("files").click();}});
+  $("refresh").addEventListener("click",()=>refresh(true)); $("moreRuns").addEventListener("click",()=>refresh(false));
+  modeChanged();
+})();
