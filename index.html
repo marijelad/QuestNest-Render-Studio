@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>QuestNest Render Studio | Cloud Edition</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=4.0">
+  <script src="app.js?v=4.0" defer></script>
 </head>
 <body>
 <header class="mast">
@@ -17,7 +17,7 @@
 </header>
 <main>
   <section class="hero">
-    <div><p class="eyebrow">AUTONOMNI VIDEO RENDERER • V3.1 FREE</p><h1>Od Python skripte<br>do <em>MP4 videa i opisa.</em></h1><p class="intro">Učitaj Manim lekcije, pokreni renderovanje u GitHub oblaku i preuzmi rezultate ili ih pošalji na Google Drive. Računar može biti isključen nakon pokretanja zadatka.</p></div>
+    <div><p class="eyebrow">AUTONOMNI VIDEO RENDERER • V4.0 SOCIAL FREE</p><h1>Od Python skripte<br>do <em>MP4 videa i opisa.</em></h1><p class="intro">Učitaj Manim lekcije, pokreni renderovanje u GitHub oblaku i preuzmi rezultate ili ih pošalji na Google Drive. Računar može biti isključen nakon pokretanja zadatka.</p></div>
     <div class="cloud-card"><a href="descriptions.html" class="badge">Besplatan generator opisa — bez Actions ↗</a><br><br><span class="badge">0 AI poziva</span><div class="flow"><span>01<br><b>Upload</b></span><i>→</i><span>02<br><b>GitHub</b></span><i>→</i><span>03<br><b>MP4 ZIP</b></span></div><p>Bez VS Code • Bez lokalnog Python-a • Bez AI ključeva</p></div>
   </section>
   <section class="metrics" aria-label="Status zadataka">
@@ -70,6 +70,25 @@
         <label for="destination">Isporuka / tip zadatka</label>
         <select id="destination"><option value="artifact">GitHub ZIP (preuzimanje)</option><option value="drive">Google Drive — pojedinačni MP4</option><option value="both">Google Drive + GitHub ZIP</option><option value="descriptions">Samo engleski opisi (GitHub job; besplatna lokalna alternativa iznad)</option></select>
         <p class="small" id="destinationHelp">YouTube naslov, opis, caption, hashtagovi i tagovi nastaju iz same skripte, bez AI-ja. Drive opcije traže jednokratno podešavanje OAuth tajni u render repository-u. <a href="https://github.com/marijelad/QuestNest-Manim-Renderer/blob/main/GOOGLE_DRIVE_SETUP_SR.md" target="_blank" rel="noopener noreferrer">Uputstvo za Drive ↗</a></p>
+        <details id="socialPanel">
+          <summary>Opcionalno: objavljivanje na društvene mreže</summary>
+          <p class="small">Izaberi samo mreže koje si povezala. Objava nije uključena automatski. <a href="https://github.com/marijelad/QuestNest-Manim-Renderer/blob/main/SOCIAL_SETUP_SR.md" target="_blank" rel="noopener noreferrer">Povezivanje naloga i ograničenja ↗</a></p>
+          <label class="check"><input type="checkbox" name="socialNetwork" value="youtube"> YouTube</label>
+          <label class="check"><input type="checkbox" name="socialNetwork" value="facebook"> Facebook Page (video)</label>
+          <label class="check"><input type="checkbox" name="socialNetwork" value="instagram"> Instagram Professional (Reels)</label>
+          <label class="check"><input type="checkbox" name="socialNetwork" value="pinterest"> Pinterest (video Pin)</label>
+          <p class="small">TikTok i X imaju odvojene uslove. Koristi <a href="https://www.tiktok.com/upload" target="_blank" rel="noopener noreferrer">TikTok Upload ↗</a> ili <a href="https://x.com/compose/post" target="_blank" rel="noopener noreferrer">X Compose ↗</a> ručno uz kopirane opise; automatski API nije aktiviran.</p>
+          <div class="two">
+            <div><label for="socialPrivacy">YouTube vidljivost</label><select id="socialPrivacy"><option value="private">Private (preporučeni test)</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></div>
+            <div><label for="socialAudience">YouTube publika</label><select id="socialAudience"><option value="">Izaberi ako šalješ na YouTube</option><option value="kids">Made for kids</option><option value="not_kids">Not made for kids</option></select></div>
+            <div><label for="socialStart">Od kojeg gotovog videa</label><input type="number" id="socialStart" min="1" max="10000" value="1"></div>
+            <div><label for="socialLimit">Broj videa po mreži (1–10)</label><input type="number" id="socialLimit" min="1" max="10" value="1"></div>
+          </div>
+          <label for="socialTitle">Opcioni naslov (samo kada postoji jedan MP4)</label><input id="socialTitle" maxlength="100" placeholder="Automatski iz Manim skripte">
+          <label for="socialDescription">Opcioni opis (samo kada postoji jedan MP4)</label><textarea id="socialDescription" rows="4" maxlength="4900" placeholder="Automatski iz Manim skripte"></textarea>
+          <p class="small">Za batch koristi automatske opise ili ih prvo proveri u besplatnom generatoru. Sa ovim opcijama možeš i da pošalješ prethodni render, bez ponovnog kompajlovanja. Samo pun, potvrđen MP4; kratka tiha proba se ne objavljuje. Facebook, Instagram i Pinterest mogu odmah biti javni prema podešenom nalogu.</p>
+          <label class="check"><input type="checkbox" id="socialConfirm"> Potvrđujem da imam prava na sadržaj i da želim da izabrane mreže prime ove video-snimke sa navedenim naslovom, opisom i vidljivošću.</label>
+        </details>
         <label class="check"><input type="checkbox" id="force"> Forsiraj render; ne koristi checkpoint</label>
         <div id="publicWarning" class="notice danger" hidden><label class="check"><input type="checkbox" id="publicOK"> Razumem da je izabrani render repository javan i da će moji ulazi, opisi, video artefakti i logovi biti dostupni javnosti. Nikada ne učitavam tajne ili privatne lekcije.</label></div>
         <button id="launch" class="primary full" type="submit" disabled>Pokreni u oblaku ↗</button>

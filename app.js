@@ -166,6 +166,17 @@
     state.pending.confirmed=true;
     return {branch,source,sha:newCommit.sha,confirmed:true};
   }
+  function socialOptions() {
+    const platforms=Array.from(document.querySelectorAll('input[name="socialNetwork"]:checked'),x=>x.value);
+    if(!platforms.length)return "";
+    if(!$("socialConfirm").checked)throw new Error("Potvrdi objavljivanje na izabranim društvenim mrežama.");
+    const audience=$("socialAudience").value,privacy=$("socialPrivacy").value,limit=Number($("socialLimit").value),start=Number($("socialStart").value);
+    if(platforms.includes("youtube")&&!audience)throw new Error("Izaberi YouTube publiku: Made for kids ili Not made for kids.");
+    if(!Number.isInteger(limit)||limit<1||limit>10||!Number.isInteger(start)||start<1||start>10000)throw new Error("Broj videa mora biti 1–10, početni video 1–10000.");
+    const title=$("socialTitle").value.trim(),description=$("socialDescription").value.trim();
+    if((title||description)&&limit!==1)throw new Error("Ručni naslov/opis dozvoljen je samo za jedan MP4.");
+    return JSON.stringify({confirm:true,platforms,privacy,audience,limit,start,title,description});
+  }
   function profile(title, source) {
     const scene = $("scene").value.trim();
     if (scene && !/^[\p{L}_][\p{L}\p{N}_]*$/u.test(scene)) throw new Error("Scene mora biti Python naziv klase.");
@@ -176,7 +187,9 @@
     if(destination==="descriptions") title+=" • OPISI";
     if(narration==="quick") title+=" • SILENT QUICK";
     else if(narration==="silent") title+=" • SILENT";
-    return {title,source,lesson,narration,destination,resolution:$("resolution").value,fps:$("fps").value,shards:destination==="descriptions"?"1":$("shards").value,workers:destination==="descriptions"?"1":$("workers").value,scene,force:String($("force").checked)};
+    const social_options=socialOptions();
+    if(social_options&&(destination==="descriptions"||narration==="quick"))throw new Error("Društvene mreže zahtevaju pun MP4, ne opise ili kratku probu.");
+    return {title,source,lesson,narration,destination,social_options,resolution:$("resolution").value,fps:$("fps").value,shards:destination==="descriptions"?"1":$("shards").value,workers:destination==="descriptions"?"1":$("workers").value,scene,force:String($("force").checked)};
   }
   async function launch(ev) {
     ev.preventDefault(); if (state.busy || !state.workflow) return;
@@ -196,7 +209,8 @@
       }
       const question=inputs.destination==="descriptions" ? "Generiši engleske opise iz " + title + " bez renderovanja?" : "Pokreni " + title + " sa " + inputs.shards + " runner(a) i " + inputs.workers + " procesa po runneru? "+(state.repo.private ? "Privatni repo troši uključenu Actions kvotu. " : "Standardni GitHub runner u javnom repozitorijumu je besplatan, ali ulazi, rezultati i logovi su javni. " )+"" + (inputs.narration==="original" ? "Originalna skripta može koristiti internet TTS." : "Izabrano: " + inputs.narration + ".");
       const delivery=["drive","both"].includes(inputs.destination) ? " Potvrđuješ i direktno slanje validnih MP4 na Google Drive nalog podešen na serveru." : "";
-      if (!window.confirm(question+delivery)) return;
+      const social=inputs.social_options ? " Objavljivanje: "+JSON.parse(inputs.social_options).platforms.join(", ")+". Neke objave mogu biti javne." : "";
+      if (!window.confirm(question+delivery+social)) return;
     } catch(e) { return message(redact(e.message),"danger"); }
     setBusy(true);
     let branch = state.repo.default_branch, submitted = false;
@@ -213,7 +227,7 @@
       state.pending=null;
       pendingInfo("GitHub je prihvatio zahtev" + (id ? " • run #" + id : "") + ". Možeš zatvoriti karticu i isključiti računar. Status se može pojaviti sa kratkim zakašnjenjem.");
       message("Zadatak je poslat u GitHub oblak.", "success");
-      state.files=[]; showFiles(); $("files").value=""; $("folder").value="";
+      state.files=[]; showFiles(); $("files").value=""; $("folder").value=""; $("socialConfirm").checked=false;
       await delay(1200);
       await refresh(true, true);
     } catch(e) {
@@ -242,7 +256,7 @@
       const stat=el("div"); stat.append(el("span","status "+cls,label),el("small","","Pokušaj "+(run.run_attempt || 1)));
       const buttons=el("div","run-actions");
       buttons.append(link("GitHub ↗",runURL(run),"secondary"),action("Rezultati",()=>loadArtifacts(run,item)),action("Opisi / Drive",()=>loadSocial(run,item)));
-      if(!active(run)) buttons.append(action("Pošalji MP4 na Drive",()=>sendExisting(run),"secondary"));
+      if(!active(run)) buttons.append(action("Pošalji MP4 na Drive",()=>sendExisting(run),"secondary"),action("Objavi na mrežama",()=>sendSocial(run),"secondary"));
       if(active(run)) buttons.append(action("Zaustavi",()=>runControl(run,"cancel","Zaustavi ovaj zadatak?"),"ghost"));
       else if(run.conclusion!=="success") buttons.append(action("Ponovi neuspele",()=>runControl(run,"rerun-failed-jobs","Ponovi neuspele GitHub poslove?")));
       else buttons.append(action("Ponovi",()=>runControl(run,"rerun","Ponovi ceo GitHub zadatak?"),"ghost"));
@@ -365,6 +379,25 @@
       } else $("pending").append(document.createTextNode(" "),link("Otvori GitHub Actions ↗",repoURL()+"/actions"));
       message("Direktan Drive transfer je pokrenut; nijedna lekcija se ne renderuje ponovo.","success");
     }catch(e){message(redact(e.message)+" Proveri da je drive_existing.yml postavljen na main i da završeni artefakt nije istekao.","danger");}
+    finally{setBusy(false);}
+  }
+  async function sendSocial(run) {
+    if(state.busy||!state.repo||active(run))return;
+    let config;
+    try {
+      config=socialOptions();
+      if(!config)throw new Error("Otvori opciju društvenih mreža iznad i izaberi naloge.");
+    } catch(e) {$("socialPanel").open=true;$("socialPanel").scrollIntoView({block:"center"});return message(redact(e.message),"warn");}
+    const o=JSON.parse(config);
+    if(!window.confirm("Objavi iz postojeće arhive run "+run.id+" na: "+o.platforms.join(", ")+". Počinje od videa "+o.start+", najviše "+o.limit+" po mreži; nema ponovnog renderovanja. Potvrđuješ i eventualnu javnu objavu?"))return;
+    setBusy(true);
+    try {
+      const r=await api(endpoint("/actions/workflows/social_existing.yml/dispatches"),"POST",{ref:state.repo.default_branch,inputs:{source_run_id:String(run.id),social_options:config}});
+      pendingInfo("GitHub je prihvatio zahtev za objavljivanje. Prati Social job i izveštaj; nema ponovnog rendera.");
+      $("pending").append(document.createTextNode(" "),link("Otvori Social job ↗",r?.workflow_run_id?repoURL()+"/actions/runs/"+encodeURIComponent(String(r.workflow_run_id)):repoURL()+"/actions"));
+      message("Zahtev za objavljivanje je pokrenut, ne i potvrđen rezultat.","success");
+      $("socialConfirm").checked=false;
+    }catch(e){message(redact(e.message)+" Proveri Actions pre ponovnog zahteva.","danger");}
     finally{setBusy(false);}
   }
   async function runControl(run,op,question) {
