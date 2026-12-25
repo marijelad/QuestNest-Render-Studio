@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>QuestNest Render Studio | Cloud Edition</title>
-  <link rel="stylesheet" href="style.css?v=4.0">
-  <script src="app.js?v=4.0" defer></script>
+  <link rel="stylesheet" href="style.css?v=5.0">
+  <script src="app.js?v=5.0" defer></script>
 </head>
 <body>
 <header class="mast">
@@ -17,7 +17,7 @@
 </header>
 <main>
   <section class="hero">
-    <div><p class="eyebrow">AUTONOMNI VIDEO RENDERER • V4.0 SOCIAL FREE</p><h1>Od Python skripte<br>do <em>MP4 videa i opisa.</em></h1><p class="intro">Učitaj Manim lekcije, pokreni renderovanje u GitHub oblaku i preuzmi rezultate ili ih pošalji na Google Drive. Računar može biti isključen nakon pokretanja zadatka.</p></div>
+    <div><p class="eyebrow">AUTONOMNI VIDEO RENDERER • V5.0 REAL-LIFE + MOBILE</p><h1>Od Python skripte<br>do <em>MP4 videa i opisa.</em></h1><p class="intro">Učitaj Manim lekcije, pokreni renderovanje u GitHub oblaku i preuzmi rezultate ili ih pošalji na Google Drive. Računar može biti isključen nakon pokretanja zadatka.</p></div>
     <div class="cloud-card"><a href="descriptions.html" class="badge">Besplatan generator opisa — bez Actions ↗</a><br><br><span class="badge">0 AI poziva</span><div class="flow"><span>01<br><b>Upload</b></span><i>→</i><span>02<br><b>GitHub</b></span><i>→</i><span>03<br><b>MP4 ZIP</b></span></div><p>Bez VS Code • Bez lokalnog Python-a • Bez AI ključeva</p></div>
   </section>
   <section class="metrics" aria-label="Status zadataka">
@@ -40,7 +40,7 @@
     </section>
     <section class="panel" id="renderPanel">
       <p class="eyebrow">KORAK 02</p><h2>Nov render zadatak</h2>
-      <p class="muted">Jedan PY, više PY, ZIP sa svim resursima ili kompletan folder.</p>
+      <p class="muted">Jedan PY, više PY, ZIP sa svim resursima ili kompletan folder. Za Real-Life Maths Year 6–12 koristi odgovarajući novi ZIP. <a href="https://github.com/marijelad/QuestNest-Manim-Renderer/blob/main/REAL_LIFE_SETUP_SR.md" target="_blank" rel="noopener noreferrer">Uputstvo za novu seriju i formate ↗</a>.</p>
       <form id="renderForm">
         <div class="two">
           <div><label for="mode">Izvor</label><select id="mode"><option value="upload">Učitaj fajlove</option><option value="existing">Postojeće u repository-u</option></select></div>
@@ -56,7 +56,7 @@
         </div>
         <div id="existingArea" hidden><label for="source">Putanja unutar input/</label><input id="source" value="example.py" placeholder="Year9.zip"><p class="small">Za prvi test izaberi example.py. Prazno polje renderuje kompletan input/.</p></div>
         <div class="two">
-          <div><label for="resolution">Rezolucija</label><select id="resolution"><option value="854,480">480p Preview</option><option value="1280,720">720p HD</option><option value="1920,1080" selected>1080p Full HD</option><option value="2560,1440">1440p 2K</option><option value="3840,2160">2160p 4K</option><option value="1080,1920">1080 × 1920 Shorts</option></select></div>
+          <div><label for="resolution">Rezolucija</label><select id="resolution"><option value="854,480">480p Preview</option><option value="1280,720">720p HD</option><option value="1920,1080" selected>1080p Full HD</option><option value="2560,1440">1440p 2K</option><option value="3840,2160">2160p 4K</option><option value="1080,1920">1080 × 1920 Mobile</option><option value="dual">Oba formata: 1080p + Mobile 9:16</option></select></div>
           <div><label for="fps">FPS</label><select id="fps"><option value="15">15</option><option value="30" selected>30</option><option value="60">60</option></select></div>
           <div><label for="shards">GitHub runneri</label><select id="shards"><option value="1">1</option><option value="2">2</option><option value="4">4</option><option value="8">8</option></select></div>
           <div><label for="workers">Procesi po runneru</label><select id="workers"><option value="1" selected>1 (preporuka)</option><option value="2">2</option><option value="4">4</option></select></div>
@@ -84,9 +84,10 @@
             <div><label for="socialStart">Od kojeg gotovog videa</label><input type="number" id="socialStart" min="1" max="10000" value="1"></div>
             <div><label for="socialLimit">Broj videa po mreži (1–10)</label><input type="number" id="socialLimit" min="1" max="10" value="1"></div>
           </div>
+          <label class="check"><input type="checkbox" id="socialRoute" checked> Real-Life Maths: automatski pronađi/kreiraj YouTube playlistu i Pinterest board za godinu lekcije (dodatne OAuth dozvole).</label>
           <label for="socialTitle">Opcioni naslov (samo kada postoji jedan MP4)</label><input id="socialTitle" maxlength="100" placeholder="Automatski iz Manim skripte">
           <label for="socialDescription">Opcioni opis (samo kada postoji jedan MP4)</label><textarea id="socialDescription" rows="4" maxlength="4900" placeholder="Automatski iz Manim skripte"></textarea>
-          <p class="small">Za batch koristi automatske opise ili ih prvo proveri u besplatnom generatoru. Sa ovim opcijama možeš i da pošalješ prethodni render, bez ponovnog kompajlovanja. Samo pun, potvrđen MP4; kratka tiha proba se ne objavljuje. Facebook, Instagram i Pinterest mogu odmah biti javni prema podešenom nalogu.</p>
+          <p class="small">Za batch koristi automatske opise ili ih prvo proveri u besplatnom generatoru. Sa ovim opcijama možeš i da pošalješ prethodni render, bez ponovnog kompajlovanja. Samo pun, potvrđen MP4; kratka tiha proba se ne objavljuje. Facebook, Instagram i Pinterest mogu odmah biti javni prema podešenom nalogu. Kada izabereš oba formata, YouTube/Facebook dobijaju landscape, a Instagram/Pinterest mobile. Novi Real-Life Maths opisi nemaju QuestNest brend.</p>
           <label class="check"><input type="checkbox" id="socialConfirm"> Potvrđujem da imam prava na sadržaj i da želim da izabrane mreže prime ove video-snimke sa navedenim naslovom, opisom i vidljivošću.</label>
         </details>
         <label class="check"><input type="checkbox" id="force"> Forsiraj render; ne koristi checkpoint</label>

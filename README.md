@@ -9,3 +9,5 @@ Render repository: https://github.com/marijelad/QuestNest-Manim-Renderer (javan 
 [Google Drive setup](https://github.com/marijelad/QuestNest-Manim-Renderer/blob/main/GOOGLE_DRIVE_SETUP_SR.md). OAuth tajne se čuvaju samo kao GitHub Actions secrets u rendereru, nikada na website-u.
 
 [Social publishing setup](https://github.com/marijelad/QuestNest-Manim-Renderer/blob/main/SOCIAL_SETUP_SR.md): YouTube, Facebook, Instagram, Pinterest. TikTok/X manual. All publishing is explicitly opt-in.
+
+[Real-Life Maths and mobile/landscape format setup](https://github.com/marijelad/QuestNest-Manim-Renderer/blob/main/REAL_LIFE_SETUP_SR.md).

@@ -175,7 +175,7 @@
     if(!Number.isInteger(limit)||limit<1||limit>10||!Number.isInteger(start)||start<1||start>10000)throw new Error("Broj videa mora biti 1–10, početni video 1–10000.");
     const title=$("socialTitle").value.trim(),description=$("socialDescription").value.trim();
     if((title||description)&&limit!==1)throw new Error("Ručni naslov/opis dozvoljen je samo za jedan MP4.");
-    return JSON.stringify({confirm:true,platforms,privacy,audience,limit,start,title,description});
+    return JSON.stringify({confirm:true,platforms,privacy,audience,limit,start,title,description,route_series:$("socialRoute").checked});
   }
   function profile(title, source) {
     const scene = $("scene").value.trim();
@@ -209,8 +209,8 @@
       }
       const question=inputs.destination==="descriptions" ? "Generiši engleske opise iz " + title + " bez renderovanja?" : "Pokreni " + title + " sa " + inputs.shards + " runner(a) i " + inputs.workers + " procesa po runneru? "+(state.repo.private ? "Privatni repo troši uključenu Actions kvotu. " : "Standardni GitHub runner u javnom repozitorijumu je besplatan, ali ulazi, rezultati i logovi su javni. " )+"" + (inputs.narration==="original" ? "Originalna skripta može koristiti internet TTS." : "Izabrano: " + inputs.narration + ".");
       const delivery=["drive","both"].includes(inputs.destination) ? " Potvrđuješ i direktno slanje validnih MP4 na Google Drive nalog podešen na serveru." : "";
-      const social=inputs.social_options ? " Objavljivanje: "+JSON.parse(inputs.social_options).platforms.join(", ")+". Neke objave mogu biti javne." : "";
-      if (!window.confirm(question+delivery+social)) return;
+      const social=inputs.social_options ? " Objavljivanje: "+JSON.parse(inputs.social_options).platforms.join(", ")+". Neke objave mogu biti javne. Ako je rutiranje uključeno, kreiraće se nedostajuće playliste/boardovi." : "";
+      if (!window.confirm(question+delivery+social+(inputs.resolution==="dual"?" Dva formata će biti zasebno renderovana.":""))) return;
     } catch(e) { return message(redact(e.message),"danger"); }
     setBusy(true);
     let branch = state.repo.default_branch, submitted = false;
@@ -221,18 +221,29 @@
         state.pending=job; pendingInfo("Ulaz je sačuvan u grani " + branch + ". GitHub sada prima zahtev za render.");
       }
       message("Šaljem zahtev za renderovanje GitHub Actions-u…");
-      submitted = true;
-      const response = await api(endpoint(workflowPath()+"/dispatches"),"POST",{ref:branch,inputs});
-      const id=response?.workflow_run_id || response?.id;
+      const dual=inputs.resolution==="dual"&&inputs.destination!=="descriptions";
+      const formats=dual?[["1920,1080"," Landscape",["youtube","facebook"]],["1080,1920"," Mobile",["instagram","pinterest"]]]:[[inputs.resolution==="dual"?"1920,1080":inputs.resolution,"",null]];
+      const accepted=[];
+      for(const [res,suffix,platforms] of formats){
+        const job={...inputs,resolution:res,title:inputs.title+suffix};
+        if(platforms&&job.social_options){const opt=JSON.parse(job.social_options);opt.platforms=opt.platforms.filter(x=>platforms.includes(x));job.social_options=opt.platforms.length?JSON.stringify(opt):"";}
+        submitted=true;
+        try {
+          const response=await api(endpoint(workflowPath()+"/dispatches"),"POST",{ref:branch,inputs:job});
+          accepted.push({format:res,id:response?.workflow_run_id||response?.id||null});
+        }catch(e){
+          if(accepted.length) {state.pending={branch,source:inputs.source,confirmed:true,accepted};throw new Error("Prvi format je prihvaćen; nemoj ga ponovo pokretati. Drugi format nije potvrđen: "+redact(e.message)+". Proveri Actions pre ponavljanja.");}throw e;
+        }
+      }
       state.pending=null;
-      pendingInfo("GitHub je prihvatio zahtev" + (id ? " • run #" + id : "") + ". Možeš zatvoriti karticu i isključiti računar. Status se može pojaviti sa kratkim zakašnjenjem.");
+      pendingInfo("GitHub je prihvatio "+accepted.length+" zahtev(a): "+accepted.map(x=>x.format+(x.id?" • run #"+x.id:"")).join("; ")+". Možeš zatvoriti karticu i isključiti računar.");
       message("Zadatak je poslat u GitHub oblak.", "success");
       state.files=[]; showFiles(); $("files").value=""; $("folder").value=""; $("socialConfirm").checked=false;
       await delay(1200);
       await refresh(true, true);
     } catch(e) {
       message(redact(e.message),"danger");
-      const guidance = state.pending ? (state.pending.confirmed ? "Ulaz je sačuvan." : "Ulazna grana je možda sačuvana; proveri GitHub → Branches.") + " U GitHub Actions → QuestNest Render → Run workflow odaberi granu " + state.pending.branch + " i source " + state.pending.source + ". Prvo proveri da li je run već pokrenut." : (submitted ? "Zahtev je možda prihvaćen. Proveri Actions pre novog pokretanja." : "Nije potvrđeno da je render pokrenut. Proveri Actions i pokušaj ponovo.");
+      const guidance = state.pending?.accepted?.length ? "Prvi format je prihvaćen. Proveri Actions, pa ručno pokreni samo nedostajući format iz grane "+state.pending.branch+" (source "+state.pending.source+")." : state.pending ? (state.pending.confirmed ? "Ulaz je sačuvan." : "Ulazna grana je možda sačuvana; proveri GitHub → Branches.") + " U GitHub Actions → QuestNest Render → Run workflow odaberi granu " + state.pending.branch + " i source " + state.pending.source + ". Prvo proveri da li je run već pokrenut." : (submitted ? "Zahtev je možda prihvaćen. Proveri Actions pre novog pokretanja." : "Nije potvrđeno da je render pokrenut. Proveri Actions i pokušaj ponovo.");
       pendingInfo(guidance);
     } finally { setBusy(false); }
   }
@@ -325,7 +336,7 @@
       const info=el("div","notice "+(d.status==="success"?"success":"warn"),"Google Drive: "+d.status+" • "+(d.uploaded||0)+" MP4 potvrđeno");
       box.append(info);
       if (typeof d.folder_id==="string"&&/^[A-Za-z0-9_-]{1,200}$/.test(d.folder_id)) box.append(link("Otvori Google Drive folder ↗","https://drive.google.com/drive/folders/"+encodeURIComponent(d.folder_id),"secondary"));
-      if (!state.repo.private && ["success","partial"].includes(d.status)) box.append(link("Otvori My Drive ↗","https://drive.google.com/drive/my-drive","secondary"),el("p","small","Potraži QuestNest folder sa brojem run "+run.id+". ID privatnog Drive foldera nije objavljen."));
+      if (!state.repo.private && ["success","partial"].includes(d.status)) box.append(link("Otvori My Drive ↗","https://drive.google.com/drive/my-drive","secondary"),el("p","small","Potraži QuestNest folder ili Real-Life Mathematics / godinu / format sa brojem run "+run.id+". ID privatnog Drive foldera nije objavljen."));
       if(Array.isArray(d.errors)&&d.errors.length) box.append(el("p","small",d.errors.join(" | ")));
     }
     box.append(el("p","small","Engleski opisi izvedeni iz izvornog Manim koda. Proveri pre objavljivanja. Tiha proba nije puna lekcija."));
