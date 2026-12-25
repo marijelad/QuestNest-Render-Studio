@@ -17,8 +17,8 @@
 </header>
 <main>
   <section class="hero">
-    <div><p class="eyebrow">AUTONOMNI VIDEO RENDERER • V2.0</p><h1>Od Python skripte<br>do <em>MP4 videa.</em></h1><p class="intro">Učitaj Manim lekcije, pokreni renderovanje u GitHub oblaku i preuzmi rezultate. Računar može biti isključen nakon pokretanja zadatka.</p></div>
-    <div class="cloud-card"><span class="badge">0 AI poziva</span><div class="flow"><span>01<br><b>Upload</b></span><i>→</i><span>02<br><b>GitHub</b></span><i>→</i><span>03<br><b>MP4 ZIP</b></span></div><p>Bez VS Code • Bez lokalnog Python-a • Bez AI ključeva</p></div>
+    <div><p class="eyebrow">AUTONOMNI VIDEO RENDERER • V3.1 FREE</p><h1>Od Python skripte<br>do <em>MP4 videa i opisa.</em></h1><p class="intro">Učitaj Manim lekcije, pokreni renderovanje u GitHub oblaku i preuzmi rezultate ili ih pošalji na Google Drive. Računar može biti isključen nakon pokretanja zadatka.</p></div>
+    <div class="cloud-card"><a href="descriptions.html" class="badge">Besplatan generator opisa — bez Actions ↗</a><br><br><span class="badge">0 AI poziva</span><div class="flow"><span>01<br><b>Upload</b></span><i>→</i><span>02<br><b>GitHub</b></span><i>→</i><span>03<br><b>MP4 ZIP</b></span></div><p>Bez VS Code • Bez lokalnog Python-a • Bez AI ključeva</p></div>
   </section>
   <section class="metrics" aria-label="Status zadataka">
     <article><span>Prikazano zadataka</span><b id="countTotal">—</b></article>
@@ -29,9 +29,9 @@
   <div class="grid">
     <section class="panel" id="connectionPanel">
       <p class="eyebrow">KORAK 01</p><h2>Poveži GitHub</h2>
-      <p class="muted">Unesi privatni render repository, ne repository web sajta.</p>
+      <p class="muted">Poveži render repository, ne repository web sajta. Javni renderer koristi standardne besplatne GitHub runnere.</p>
       <form id="connectForm" autocomplete="off">
-        <label for="repo">Repository (OWNER/REPO)</label><input id="repo" placeholder="tvoje-ime/QuestNest-Manim-Renderer" required maxlength="150" spellcheck="false">
+        <label for="repo">Repository (OWNER/REPO)</label><input id="repo" value="marijelad/QuestNest-Manim-Renderer" placeholder="OWNER/REPO" required maxlength="150" spellcheck="false">
         <label for="token">Fine-grained GitHub token</label><input id="token" type="password" placeholder="github_pat_…" required autocomplete="new-password" spellcheck="false">
         <button class="primary full" id="connectBtn" type="submit">Poveži repository</button>
       </form>
@@ -62,16 +62,24 @@
           <div><label for="workers">Procesi po runneru</label><select id="workers"><option value="1" selected>1 (preporuka)</option><option value="2">2</option><option value="4">4</option></select></div>
         </div>
         <label for="scene">Određena Manim scena (opciono)</label><input id="scene" placeholder="NazivKlase" maxlength="100">
+        <div class="two">
+          <div><label for="lesson">Broj QuestNest lekcije (opciono)</label><input id="lesson" type="number" min="1" max="999" placeholder="1 (prazno = sve)"></div>
+          <div><label for="narration">QuestNest naracija</label><select id="narration"><option value="original" selected>Original (iz skripte)</option><option value="silent">Tiho (cela lekcija)</option><option value="quick">Kratka tiha proba</option></select></div>
+        </div>
+        <p class="small">Originalni QuestNest paketi mogu koristiti internet Edge TTS iz samih skripti. Silent i quick su podržani samo za kompletan QuestNest kurs. Kratka proba nije cela lekcija.</p>
+        <label for="destination">Isporuka / tip zadatka</label>
+        <select id="destination"><option value="artifact">GitHub ZIP (preuzimanje)</option><option value="drive">Google Drive — pojedinačni MP4</option><option value="both">Google Drive + GitHub ZIP</option><option value="descriptions">Samo engleski opisi (GitHub job; besplatna lokalna alternativa iznad)</option></select>
+        <p class="small" id="destinationHelp">YouTube naslov, opis, caption, hashtagovi i tagovi nastaju iz same skripte, bez AI-ja. Drive opcije traže jednokratno podešavanje OAuth tajni u render repository-u. <a href="https://github.com/marijelad/QuestNest-Manim-Renderer/blob/main/GOOGLE_DRIVE_SETUP_SR.md" target="_blank" rel="noopener noreferrer">Uputstvo za Drive ↗</a></p>
         <label class="check"><input type="checkbox" id="force"> Forsiraj render; ne koristi checkpoint</label>
-        <div id="publicWarning" class="notice danger" hidden><label class="check"><input type="checkbox" id="publicOK"> Razumem da je izabrani render repository javan i da će moji ulazi i rezultati biti dostupni javnosti.</label></div>
+        <div id="publicWarning" class="notice danger" hidden><label class="check"><input type="checkbox" id="publicOK"> Razumem da je izabrani render repository javan i da će moji ulazi, opisi, video artefakti i logovi biti dostupni javnosti. Nikada ne učitavam tajne ili privatne lekcije.</label></div>
         <button id="launch" class="primary full" type="submit" disabled>Pokreni u oblaku ↗</button>
         <p id="operationStatus" class="small" role="status" aria-live="polite"></p>
-        <p class="small">GitHub Actions potrošnja zavisi od plana. Koristi samo pouzdane Python skripte.</p>
+        <p class="small">Za samo opise koristi <a href="descriptions.html">besplatni generator</a> iznad (0 Actions minuta). Koristi samo pouzdane Python skripte.</p>
       </form>
     </section>
   </div>
   <section class="panel status-panel">
-    <div class="section-head"><div><p class="eyebrow">KORAK 03</p><h2>Red zadataka i rezultati</h2><p class="muted">Statusi dolaze iz GitHub Actions. Ovo nije lokalni red.</p></div><button id="refresh" class="secondary" disabled>Osveži ↻</button></div>
+    <div class="section-head"><div><p class="eyebrow">KORAK 03</p><h2>Red zadataka i rezultati</h2><p class="muted">Statusi dolaze iz GitHub Actions. Opise i Google Drive rezultat otvori direktno ovde.</p></div><button id="refresh" class="secondary" disabled>Osveži ↻</button></div>
     <div id="message" role="status" aria-live="polite" class="notice hidden"></div>
     <div id="pending" class="notice" hidden></div>
     <div id="runs" class="runs"><p class="empty">Poveži GitHub da vidiš istoriju renderovanja.</p></div>

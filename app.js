@@ -1,7 +1,7 @@
 "use strict";
 (() => {
   const $ = id => document.getElementById(id);
-  const state = { token: "", slug: "", repo: null, workflow: null, files: [], runs: [], page: 1, busy: false, refreshing: false, artifactCache: new Map(), timer: null, pending: null };
+  const state = { token: "", slug: "", repo: null, workflow: null, files: [], runs: [], page: 1, busy: false, refreshing: false, artifactCache: new Map(), socialCache: new Map(), timer: null, pending: null };
   const API = "https://api.github.com";
   const API_VERSION = "2026-03-10";
   const MiB = 1024 * 1024;
@@ -41,7 +41,7 @@
     try { body = await res.json(); } catch { body = null; }
     if (!res.ok) {
       const detail = redact(body?.message || res.statusText);
-      const hint = res.status === 401 ? " Proveri token ili datum isteka." : res.status === 403 ? " Proveri dozvole Contents/Actions i GitHub kvote." : res.status === 404 ? " Proveri OWNER/REPO, dozvolu tokena i render.yml." : res.status === 429 ? " Previše zahteva; sačekaj pa proveri stanje." : "";
+      const hint = res.status === 401 ? " Proveri token ili datum isteka." : res.status === 403 ? (detail.includes("Resource not accessible") ? " Dozvole tokena/owner nisu dovoljne; ova poruka nije dokaz potrošenih Actions minuta. Operacija: "+method+" "+path.split("?")[0]+(res.headers.get("X-Accepted-GitHub-Permissions") ? " Potrebno: "+res.headers.get("X-Accepted-GitHub-Permissions") : "") : " Proveri konkretan odgovor GitHub-a, dozvole i kvote.") : res.status === 404 ? " Proveri OWNER/REPO, dozvolu tokena i render.yml." : res.status === 429 ? " Previše zahteva; sačekaj pa proveri stanje." : "";
       throw new ApiError(res.status, detail + hint);
     }
     return body;
@@ -91,7 +91,7 @@
   function disconnect(resetMessage = true) {
     if (state.timer) clearInterval(state.timer);
     Object.assign(state, {token:"",slug:"",repo:null,workflow:null,runs:[],page:1,timer:null,pending:null});
-    state.artifactCache.clear(); $("token").value = "";
+    state.artifactCache.clear(); state.socialCache.clear(); $("token").value = "";
     $("connectionDot").classList.remove("connected"); $("connectionState").textContent = "Nije povezan";
     $("disconnect").hidden = true; $("repoInfo").hidden = true; $("actionsLink").hidden = true; $("publicWarning").hidden = true; $("publicOK").checked = false;
     $("launch").disabled = true; $("refresh").disabled = true; $("moreRuns").hidden = true;
@@ -169,7 +169,14 @@
   function profile(title, source) {
     const scene = $("scene").value.trim();
     if (scene && !/^[\p{L}_][\p{L}\p{N}_]*$/u.test(scene)) throw new Error("Scene mora biti Python naziv klase.");
-    return {title,source,resolution:$("resolution").value,fps:$("fps").value,shards:$("shards").value,workers:$("workers").value,scene,force:String($("force").checked)};
+    const lesson=$("lesson").value.trim();
+    if(lesson && (!/^\d+$/.test(lesson) || Number(lesson)<1 || Number(lesson)>999)) throw new Error("Broj lekcije mora biti 1–999.");
+    const destination=$("destination").value;
+    const narration=destination==="descriptions" ? "original" : $("narration").value;
+    if(destination==="descriptions") title+=" • OPISI";
+    if(narration==="quick") title+=" • SILENT QUICK";
+    else if(narration==="silent") title+=" • SILENT";
+    return {title,source,lesson,narration,destination,resolution:$("resolution").value,fps:$("fps").value,shards:destination==="descriptions"?"1":$("shards").value,workers:destination==="descriptions"?"1":$("workers").value,scene,force:String($("force").checked)};
   }
   async function launch(ev) {
     ev.preventDefault(); if (state.busy || !state.workflow) return;
@@ -187,7 +194,9 @@
         title=$("title").value.trim() || source || "Kompletan input";
         inputs=profile(title,source);
       }
-      if (!window.confirm("Pokreni " + title + " sa " + inputs.shards + " runner(a) i " + inputs.workers + " procesa po runneru? GitHub može trošiti Actions minute.")) return;
+      const question=inputs.destination==="descriptions" ? "Generiši engleske opise iz " + title + " bez renderovanja?" : "Pokreni " + title + " sa " + inputs.shards + " runner(a) i " + inputs.workers + " procesa po runneru? "+(state.repo.private ? "Privatni repo troši uključenu Actions kvotu. " : "Standardni GitHub runner u javnom repozitorijumu je besplatan, ali ulazi, rezultati i logovi su javni. " )+"" + (inputs.narration==="original" ? "Originalna skripta može koristiti internet TTS." : "Izabrano: " + inputs.narration + ".");
+      const delivery=["drive","both"].includes(inputs.destination) ? " Potvrđuješ i direktno slanje validnih MP4 na Google Drive nalog podešen na serveru." : "";
+      if (!window.confirm(question+delivery)) return;
     } catch(e) { return message(redact(e.message),"danger"); }
     setBusy(true);
     let branch = state.repo.default_branch, submitted = false;
@@ -214,7 +223,7 @@
     } finally { setBusy(false); }
   }
   function statusInfo(run) {
-    if (active(run)) return [{queued:"U redu",in_progress:"Renderuje se",waiting:"Čeka",requested:"Zatraženo",pending:"Na čekanju"}[run.status] || run.status, "active"];
+    if (active(run)) return [{queued:"U redu",in_progress:"U obradi",waiting:"Čeka",requested:"Zatraženo",pending:"Na čekanju"}[run.status] || run.status, "active"];
     return [{success:"Uspešno",failure:"Neuspešno",cancelled:"Otkazano",timed_out:"Timeout",skipped:"Preskočeno",action_required:"Potrebna akcija",neutral:"Neutralno"}[run.conclusion] || run.conclusion || "Završeno",run.conclusion==="success" ? "ok" : "bad"];
   }
   function renderRuns() {
@@ -232,12 +241,14 @@
       const [label,cls]=statusInfo(run);
       const stat=el("div"); stat.append(el("span","status "+cls,label),el("small","","Pokušaj "+(run.run_attempt || 1)));
       const buttons=el("div","run-actions");
-      buttons.append(link("GitHub ↗",runURL(run),"secondary"),action("Rezultati",()=>loadArtifacts(run,item)));
+      buttons.append(link("GitHub ↗",runURL(run),"secondary"),action("Rezultati",()=>loadArtifacts(run,item)),action("Opisi / Drive",()=>loadSocial(run,item)));
+      if(!active(run)) buttons.append(action("Pošalji MP4 na Drive",()=>sendExisting(run),"secondary"));
       if(active(run)) buttons.append(action("Zaustavi",()=>runControl(run,"cancel","Zaustavi ovaj zadatak?"),"ghost"));
       else if(run.conclusion!=="success") buttons.append(action("Ponovi neuspele",()=>runControl(run,"rerun-failed-jobs","Ponovi neuspele GitHub poslove?")));
       else buttons.append(action("Ponovi",()=>runControl(run,"rerun","Ponovi ceo GitHub zadatak?"),"ghost"));
       item.append(main,stat,buttons);container.append(item);
       if(state.artifactCache.has(run.id)) showArtifacts(run,item,state.artifactCache.get(run.id));
+      if(state.socialCache.has(socialKey(run))) showSocial(run,item,state.socialCache.get(socialKey(run)));
     }
   }
   async function refresh(reset=true,quiet=false) {
@@ -278,12 +289,90 @@
       if(item.isConnected) showArtifacts(run,item,result.artifacts || []); else renderRuns();
     } catch(e) { message(redact(e.message),"danger"); }
   }
+  function socialKey(run) { return String(run.id)+"-"+String(run.run_attempt||1); }
+  async function repoJSON(run, filename) {
+    const ref="qn-results/"+socialKey(run);
+    const path="/contents/qn_result/"+filename+"?ref="+encodeURIComponent(ref);
+    const result=await api(endpoint(path));
+    if (!result || typeof result.content!=="string") throw new Error("Nema čitljivog JSON rezultata.");
+    const bytes=Uint8Array.from(atob(result.content.replace(/\s/g,"")),c=>c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  async function copyText(textarea,button) {
+    try { await navigator.clipboard.writeText(textarea.value); button.textContent="Kopirano ✓"; }
+    catch { textarea.focus();textarea.select();button.textContent="Označeno — Ctrl+C"; }
+  }
+  function showSocial(run,item,data) {
+    item.querySelector(".social-box")?.remove();
+    const box=el("div","artifact-box social-box");
+    box.append(el("p","eyebrow","OPISI LEKCIJA / GOOGLE DRIVE"));
+    const d=data.summary.drive||{};
+    if (d.status&&d.status!=="not_requested") {
+      const info=el("div","notice "+(d.status==="success"?"success":"warn"),"Google Drive: "+d.status+" • "+(d.uploaded||0)+" MP4 potvrđeno");
+      box.append(info);
+      if (typeof d.folder_id==="string"&&/^[A-Za-z0-9_-]{1,200}$/.test(d.folder_id)) box.append(link("Otvori Google Drive folder ↗","https://drive.google.com/drive/folders/"+encodeURIComponent(d.folder_id),"secondary"));
+      if (!state.repo.private && ["success","partial"].includes(d.status)) box.append(link("Otvori My Drive ↗","https://drive.google.com/drive/my-drive","secondary"),el("p","small","Potraži QuestNest folder sa brojem run "+run.id+". ID privatnog Drive foldera nije objavljen."));
+      if(Array.isArray(d.errors)&&d.errors.length) box.append(el("p","small",d.errors.join(" | ")));
+    }
+    box.append(el("p","small","Engleski opisi izvedeni iz izvornog Manim koda. Proveri pre objavljivanja. Tiha proba nije puna lekcija."));
+    if(!data.items.length){box.append(el("p","empty","Nema opisa u ovom rezultatu."));item.append(box);return;}
+    const controls=el("div","social-controls");
+    const select=el("select");select.setAttribute("aria-label","Izbor lekcije za kopiranje");
+    data.items.forEach((r,i)=>{const option=el("option","",r.title||r.source||"Lesson "+(i+1));option.value=String(i);select.append(option);});
+    select.value=String(Math.min(data.selected||0,data.items.length-1));
+    controls.append(select);
+    if(data.summary.pages>1){
+      const prev=action("←",()=>loadSocial(run,item,Math.max(1,data.page-1)));prev.disabled=data.page===1;
+      const next=action("→",()=>loadSocial(run,item,Math.min(data.summary.pages,data.page+1)));next.disabled=data.page>=data.summary.pages;
+      controls.append(prev,el("span","small",data.page+"/"+data.summary.pages),next);
+    }
+    box.append(controls);
+    const details=el("div","social-detail");
+    function redraw() {
+      details.replaceChildren();
+      const rec=data.items[Number(select.value)];data.selected=Number(select.value);
+      if (!rec) return;
+      details.append(el("strong","",rec.title||"Lesson"),el("p","small","Status: "+rec.status+(rec.preview?" • TIHA PROBA (nije za objavu)":"")+(rec.needs_review?" • Pregledaj generisani opis":"")));
+      for (const [key,label] of [["title","YouTube naslov"],["description","YouTube opis"],["caption","Social caption"],["hashtags","Hashtagovi"],["tags","YouTube tagovi"]]) {
+        const row=el("div","copy-field");const l=el("label","",label);const t=el("textarea");t.readOnly=true;t.rows=key==="description"?7:2;t.value=String(rec[key]||"");l.append(t);
+        const b=action("Kopiraj",()=>copyText(t,b),"secondary");row.append(l,b);details.append(row);
+      }
+    }
+    select.addEventListener("change",redraw);redraw();box.append(details);item.append(box);
+  }
+  async function loadSocial(run,item,page=1) {
+    if(!state.workflow) return;
+    try{
+      const summary=await repoJSON(run,"summary.json");
+      const pages=Number(summary.pages)||0;
+      page=Math.max(1,Math.min(page,pages||1));
+      const items=pages?await repoJSON(run,"page-"+page+".json"):[];
+      if(!Array.isArray(items))throw new Error("Neispravan format opisa.");
+      const data={summary,items,page,selected:0};
+      state.socialCache.set(socialKey(run),data);
+      if(item.isConnected)showSocial(run,item,data);else renderRuns();
+    }catch(e){message(e.status===404?"Opisi još nisu objavljeni u panelu. Kada se run završi, pokušaj ponovo ili preuzmi social_metadata.html iz Reports/MP4 artefakta.":redact(e.message),"warn");}
+  }
+  async function sendExisting(run) {
+    if(state.busy||!state.repo||active(run))return;
+    if(!window.confirm("Pošalji već renderovane MP4 fajlove iz ovog zadatka na podešeni Google Drive? Nema ponovnog renderovanja. Artefakti moraju još biti dostupni."))return;
+    setBusy(true);
+    try{
+      const r=await api(endpoint("/actions/workflows/drive_existing.yml/dispatches"),"POST",{ref:state.repo.default_branch,inputs:{source_run_id:String(run.id)}});
+      pendingInfo("GitHub je prihvatio poseban zahtev za direktan Drive upload. Sačekaj završetak delivery job-a.");
+      if(r?.workflow_run_id) {
+        $("pending").append(document.createTextNode(" "),link("Otvori delivery job ↗",repoURL()+"/actions/runs/"+encodeURIComponent(String(r.workflow_run_id))));
+      } else $("pending").append(document.createTextNode(" "),link("Otvori GitHub Actions ↗",repoURL()+"/actions"));
+      message("Direktan Drive transfer je pokrenut; nijedna lekcija se ne renderuje ponovo.","success");
+    }catch(e){message(redact(e.message)+" Proveri da je drive_existing.yml postavljen na main i da završeni artefakt nije istekao.","danger");}
+    finally{setBusy(false);}
+  }
   async function runControl(run,op,question) {
     if(state.busy || !state.workflow || !window.confirm(question)) return;
     setBusy(true);
     try {
       await api(endpoint("/actions/runs/"+encodeURIComponent(String(run.id))+"/"+op),"POST");
-      state.artifactCache.delete(run.id); message("GitHub je prihvatio zahtev. Status će se ažurirati.","success");
+      state.artifactCache.delete(run.id); state.socialCache.delete(socialKey(run)); message("GitHub je prihvatio zahtev. Status će se ažurirati.","success");
       await delay(1000); await refresh(true);
     } catch(e) { message(redact(e.message),"danger"); }
     finally { setBusy(false); }
