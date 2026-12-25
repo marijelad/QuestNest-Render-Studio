@@ -7,9 +7,9 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>QuestNest Render Studio | Cloud Edition</title>
-  <link rel="stylesheet" href="style.css?v=6.0">
-  <script src="catalog.js?v=6.0" defer></script>
-  <script src="app.js?v=6.0" defer></script>
+  <link rel="stylesheet" href="style.css?v=7.0">
+  <script src="catalog.js?v=7.0" defer></script>
+  <script src="app.js?v=7.0" defer></script>
 </head>
 <body>
 <header class="mast">
@@ -18,7 +18,7 @@
 </header>
 <main>
   <section class="hero">
-    <div><p class="eyebrow">AUTONOMNI VIDEO RENDERER • V6.0 • 525 UGRAĐENIH LEKCIJA</p><h1>Od Python skripte<br>do <em>MP4 videa i opisa.</em></h1><p class="intro">Izaberi ugrađenu lekciju ili učitaj Manim skripte, pokreni renderovanje u GitHub oblaku i preuzmi rezultate ili ih pošalji na Google Drive. Računar može biti isključen nakon pokretanja zadatka.</p></div>
+    <div><p class="eyebrow">AUTONOMNI VIDEO RENDERER • V7.0 • NOTEBOOK • 525 LEKCIJA</p><h1>Od Python skripte<br>do <em>MP4 videa i opisa.</em></h1><p class="intro">Izaberi ugrađenu lekciju ili učitaj Manim skripte, pokreni renderovanje u GitHub oblaku i preuzmi rezultate ili ih pošalji na Google Drive. Računar može biti isključen nakon pokretanja zadatka.</p></div>
     <div class="cloud-card"><a href="descriptions.html" class="badge">Besplatan generator opisa — bez Actions ↗</a><br><br><span class="badge">0 AI poziva</span><div class="flow"><span>01<br><b>Upload</b></span><i>→</i><span>02<br><b>GitHub</b></span><i>→</i><span>03<br><b>MP4 ZIP</b></span></div><p>Bez VS Code • Bez lokalnog Python-a • Bez AI ključeva</p></div>
   </section>
   <section class="metrics" aria-label="Status zadataka">
@@ -41,14 +41,14 @@
     </section>
     <section class="panel" id="renderPanel">
       <p class="eyebrow">KORAK 02</p><h2>Nov render zadatak</h2>
-      <p class="muted">Odaberi jednu od 525 ugrađenih Real-Life Maths lekcija ili učitaj sopstveni PY / ZIP sa svim resursima. <a href="https://github.com/marijelad/QuestNest-Manim-Renderer/blob/main/REAL_LIFE_SETUP_SR.md" target="_blank" rel="noopener noreferrer">Uputstvo za novu seriju i formate ↗</a>.</p>
+      <p class="muted">Odaberi jednu od 525 proširenih Real-Life Maths Notebook lekcija ili učitaj sopstveni PY / ZIP sa svim resursima. <a href="https://github.com/marijelad/QuestNest-Manim-Renderer/blob/main/REAL_LIFE_SETUP_SR.md" target="_blank" rel="noopener noreferrer">Uputstvo za novu seriju i formate ↗</a>.</p>
       <form id="renderForm">
         <div class="two">
-          <div><label for="mode">Izvor</label><select id="mode"><option value="builtin" selected>Ugrađene Real-Life lekcije (525)</option><option value="upload">Učitaj svoje PY/ZIP fajlove</option><option value="existing">Postojeće u repository-u</option></select></div>
+          <div><label for="mode">Izvor</label><select id="mode"><option value="builtin" selected>Ugrađene Notebook lekcije (525)</option><option value="upload">Učitaj svoje PY/ZIP fajlove</option><option value="existing">Postojeće u repository-u</option></select></div>
           <div><label for="title">Naziv zadatka (opciono)</label><input id="title" maxlength="100" placeholder="Year 9 • Algebra"></div>
         </div>
         <div id="builtinArea">
-          <div class="notice success">525 originalnih lekcija je već u GitHub renderer-u. Nema preuzimanja niti ponovnog upload-a.</div>
+          <div class="notice success">525 proširenih notebook lekcija je u GitHub renderer-u. Svaka sadrži 12 primera (ukupno 6.300). Za duže lekcije preporučujemo jedan render po zadatku.</div>
           <div class="two">
             <div><label for="builtinYear">Godina / nivo</label><select id="builtinYear">
               <option value="6">Year 6 • KS2</option><option value="7">Year 7 • KS3</option><option value="8">Year 8 • KS3</option><option value="9">Year 9 • GCSE Preparation</option><option value="10">Year 10 • GCSE</option><option value="11">Year 11 • GCSE</option><option value="12">Year 12 • Post-GCSE</option>
