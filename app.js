@@ -135,7 +135,37 @@
     try { state.files = validateFiles(Array.from(list), false); showFiles(); message("Fajlovi izabrani. Još nisu poslati na GitHub."); }
     catch(e) { state.files=[]; showFiles(); message(redact(e.message), "danger"); }
   }
-  function modeChanged() { const upload = $("mode").value === "upload"; $("uploadArea").hidden = !upload; $("existingArea").hidden = upload; }
+  function catalogYear() { return (window.REALLIFE_CATALOG||{})[$("builtinYear").value] || []; }
+  function catalogSelected() { return catalogYear().find(r=>String(r.lesson_number)===$("builtinLesson").value); }
+  function showCatalog() {
+    const options=$("builtinLesson");options.replaceChildren();
+    const one=catalogYear();
+    for(const rec of one) {
+      const o=el("option","",String(rec.lesson_number).padStart(2,"0")+" · "+rec.lesson_title);
+      o.value=String(rec.lesson_number);options.append(o);
+    }
+    const all=el("option","","Sve 75 lekcija (dugotrajan batch)");all.value="all";options.append(all);
+    if(one.length) options.value=String(one[0].lesson_number);
+    if(!one.length) options.disabled=true; else options.disabled=false;
+    catalogPreview();
+  }
+  function catalogPreview() {
+    const rec=catalogSelected(), box=$("builtinMeta");box.replaceChildren();
+    $("builtinInfo").textContent=rec ? rec.tier+" • "+rec.unit+" • Year "+$("builtinYear").value : "Izabrano: svih 75 lekcija za godinu. Za prvi test izaberi samo jednu.";
+    if(!rec) {box.append(el("p","small","Za prikaz pojedinačnog opisa izaberi jednu lekciju."));return;}
+    for(const [key,label] of [["title","YouTube naslov"],["description","Engleski opis"],["caption","Social caption"],["hashtags","Hashtagovi"],["tags","YouTube tags"]]){
+      const row=el("div","copy-field"),l=el("label","",label),ta=el("textarea");
+      ta.readOnly=true;ta.rows=key==="description"?6:2;ta.value=rec[key]||"";l.append(ta);row.append(l,action("Kopiraj",()=>copyText(ta,row.lastElementChild),"secondary"));box.append(row);
+    }
+  }
+  function modeChanged() {
+    const mode=$("mode").value;
+    $("uploadArea").hidden=mode!=="upload";
+    $("existingArea").hidden=mode!=="existing";
+    $("builtinArea").hidden=mode!=="builtin";
+    $("manualLessonField").hidden=mode==="builtin";
+    if(mode==="builtin"&&!$("builtinLesson").options.length)showCatalog();
+  }
   async function base64(file) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     let binary = "";
@@ -178,9 +208,9 @@
     return JSON.stringify({confirm:true,platforms,privacy,audience,limit,start,title,description,route_series:$("socialRoute").checked});
   }
   function profile(title, source) {
-    const scene = $("scene").value.trim();
+    const scene = $("mode").value==="builtin"?"":$("scene").value.trim();
     if (scene && !/^[\p{L}_][\p{L}\p{N}_]*$/u.test(scene)) throw new Error("Scene mora biti Python naziv klase.");
-    const lesson=$("lesson").value.trim();
+    const lesson=$("mode").value==="builtin"?($("builtinLesson").value==="all"?"":$("builtinLesson").value):$("lesson").value.trim();
     if(lesson && (!/^\d+$/.test(lesson) || Number(lesson)<1 || Number(lesson)>999)) throw new Error("Broj lekcije mora biti 1–999.");
     const destination=$("destination").value;
     const narration=destination==="descriptions" ? "original" : $("narration").value;
@@ -201,10 +231,19 @@
         prepared = validateFiles(state.files.map(x=>x.file));
         title = $("title").value.trim() || (prepared.length===1 ? prepared[0].file.name : prepared.length + " fajlova");
         inputs = profile(title,"");
+      } else if($("mode").value==="builtin") {
+        if(state.slug.toLowerCase()!=="marijelad/questnest-manim-renderer")throw new Error("Ugrađeni katalog je postavljen u marijelad/QuestNest-Manim-Renderer.");
+        const y=Number($("builtinYear").value),rec=catalogSelected();
+        if(!Number.isInteger(y)||y<6||y>12||!catalogYear().length||(!rec&&$("builtinLesson").value!=="all"))throw new Error("Odaberi godinu i lekciju iz kataloga.");
+        if(!rec&&!window.confirm("Izabrala si svih 75 lekcija iz Year "+y+". Renderovanje može trajati dugo. Nastaviti?"))return;
+        const source="real-life-courses/Year_"+String(y).padStart(2,"0")+".zip";
+        title=$("title").value.trim() || (rec?"Year "+y+" · "+String(rec.lesson_number).padStart(2,"0")+" · "+rec.lesson_title:"Year "+y+" · svih 75 lekcija");
+        inputs=profile(title,source);
       } else {
         const raw=$("source").value.trim();
-        const source=raw ? normPath(raw) : "";
-        title=$("title").value.trim() || source || "Kompletan input";
+        if(!raw)throw new Error("Unesi konkretnu putanju u input/. Za sve ugrađene lekcije izaberi katalog.");
+        const source=normPath(raw);
+        title=$("title").value.trim() || source;
         inputs=profile(title,source);
       }
       const question=inputs.destination==="descriptions" ? "Generiši engleske opise iz " + title + " bez renderovanja?" : "Pokreni " + title + " sa " + inputs.shards + " runner(a) i " + inputs.workers + " procesa po runneru? "+(state.repo.private ? "Privatni repo troši uključenu Actions kvotu. " : "Standardni GitHub runner u javnom repozitorijumu je besplatan, ali ulazi, rezultati i logovi su javni. " )+"" + (inputs.narration==="original" ? "Originalna skripta može koristiti internet TTS." : "Izabrano: " + inputs.narration + ".");
@@ -423,6 +462,7 @@
   }
   $("connectForm").addEventListener("submit",connect); $("disconnect").addEventListener("click",()=>disconnect());
   $("renderForm").addEventListener("submit",launch); $("mode").addEventListener("change",modeChanged);
+  $("builtinYear").addEventListener("change",showCatalog); $("builtinLesson").addEventListener("change",catalogPreview);
   $("chooseFiles").addEventListener("click",()=> $("files").click()); $("chooseFolder").addEventListener("click",()=> $("folder").click());
   $("files").addEventListener("change",e=>choose(e.target.files)); $("folder").addEventListener("change",e=>choose(e.target.files));
   $("clearFiles").addEventListener("click",()=> { state.files=[]; $("files").value=""; $("folder").value=""; showFiles(); });

@@ -12,3 +12,8 @@
 #socialPanel summary{cursor:pointer;font-weight:700;color:#a5f3fc}
 #socialPanel textarea{width:100%;resize:vertical;box-sizing:border-box;padding:10px;color:inherit;background:#101827;border:1px solid #39465a;border-radius:8px;font:inherit}
 #socialPanel .check{margin:7px 0}
+
+#builtinArea{margin:.6rem 0 1rem;padding:12px;border:1px solid #375063;border-radius:10px}
+#builtinArea .notice{margin:0 0 12px}
+#builtinPreview{margin:12px 0 4px}#builtinPreview summary{cursor:pointer;color:#a5f3fc;font-weight:700}
+#builtinMeta textarea{width:100%;resize:vertical;box-sizing:border-box;padding:9px;color:inherit;background:#101827;border:1px solid #39465a;border-radius:6px;font:inherit}

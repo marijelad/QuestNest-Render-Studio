@@ -7,8 +7,9 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
   <title>QuestNest Render Studio | Cloud Edition</title>
-  <link rel="stylesheet" href="style.css?v=5.0">
-  <script src="app.js?v=5.0" defer></script>
+  <link rel="stylesheet" href="style.css?v=6.0">
+  <script src="catalog.js?v=6.0" defer></script>
+  <script src="app.js?v=6.0" defer></script>
 </head>
 <body>
 <header class="mast">
@@ -17,7 +18,7 @@
 </header>
 <main>
   <section class="hero">
-    <div><p class="eyebrow">AUTONOMNI VIDEO RENDERER • V5.0 REAL-LIFE + MOBILE</p><h1>Od Python skripte<br>do <em>MP4 videa i opisa.</em></h1><p class="intro">Učitaj Manim lekcije, pokreni renderovanje u GitHub oblaku i preuzmi rezultate ili ih pošalji na Google Drive. Računar može biti isključen nakon pokretanja zadatka.</p></div>
+    <div><p class="eyebrow">AUTONOMNI VIDEO RENDERER • V6.0 • 525 UGRAĐENIH LEKCIJA</p><h1>Od Python skripte<br>do <em>MP4 videa i opisa.</em></h1><p class="intro">Izaberi ugrađenu lekciju ili učitaj Manim skripte, pokreni renderovanje u GitHub oblaku i preuzmi rezultate ili ih pošalji na Google Drive. Računar može biti isključen nakon pokretanja zadatka.</p></div>
     <div class="cloud-card"><a href="descriptions.html" class="badge">Besplatan generator opisa — bez Actions ↗</a><br><br><span class="badge">0 AI poziva</span><div class="flow"><span>01<br><b>Upload</b></span><i>→</i><span>02<br><b>GitHub</b></span><i>→</i><span>03<br><b>MP4 ZIP</b></span></div><p>Bez VS Code • Bez lokalnog Python-a • Bez AI ključeva</p></div>
   </section>
   <section class="metrics" aria-label="Status zadataka">
@@ -40,13 +41,24 @@
     </section>
     <section class="panel" id="renderPanel">
       <p class="eyebrow">KORAK 02</p><h2>Nov render zadatak</h2>
-      <p class="muted">Jedan PY, više PY, ZIP sa svim resursima ili kompletan folder. Za Real-Life Maths Year 6–12 koristi odgovarajući novi ZIP. <a href="https://github.com/marijelad/QuestNest-Manim-Renderer/blob/main/REAL_LIFE_SETUP_SR.md" target="_blank" rel="noopener noreferrer">Uputstvo za novu seriju i formate ↗</a>.</p>
+      <p class="muted">Odaberi jednu od 525 ugrađenih Real-Life Maths lekcija ili učitaj sopstveni PY / ZIP sa svim resursima. <a href="https://github.com/marijelad/QuestNest-Manim-Renderer/blob/main/REAL_LIFE_SETUP_SR.md" target="_blank" rel="noopener noreferrer">Uputstvo za novu seriju i formate ↗</a>.</p>
       <form id="renderForm">
         <div class="two">
-          <div><label for="mode">Izvor</label><select id="mode"><option value="upload">Učitaj fajlove</option><option value="existing">Postojeće u repository-u</option></select></div>
+          <div><label for="mode">Izvor</label><select id="mode"><option value="builtin" selected>Ugrađene Real-Life lekcije (525)</option><option value="upload">Učitaj svoje PY/ZIP fajlove</option><option value="existing">Postojeće u repository-u</option></select></div>
           <div><label for="title">Naziv zadatka (opciono)</label><input id="title" maxlength="100" placeholder="Year 9 • Algebra"></div>
         </div>
-        <div id="uploadArea">
+        <div id="builtinArea">
+          <div class="notice success">525 originalnih lekcija je već u GitHub renderer-u. Nema preuzimanja niti ponovnog upload-a.</div>
+          <div class="two">
+            <div><label for="builtinYear">Godina / nivo</label><select id="builtinYear">
+              <option value="6">Year 6 • KS2</option><option value="7">Year 7 • KS3</option><option value="8">Year 8 • KS3</option><option value="9">Year 9 • GCSE Preparation</option><option value="10">Year 10 • GCSE</option><option value="11">Year 11 • GCSE</option><option value="12">Year 12 • Post-GCSE</option>
+            </select></div>
+            <div><label for="builtinLesson">Izaberi lekciju po naslovu</label><select id="builtinLesson"></select></div>
+          </div>
+          <p class="small" id="builtinInfo"></p>
+          <details id="builtinPreview"><summary>Prikaži gotov opis i hashtagove (bez Actions minuta)</summary><div id="builtinMeta"></div></details>
+        </div>
+        <div id="uploadArea" hidden>
           <div id="drop" tabindex="0" class="drop"><b>Prevuci fajlove ovde</b><span>PY / ZIP / prateći resursi</span><div class="row"><button type="button" id="chooseFiles" class="secondary">Izaberi fajlove</button><button type="button" id="chooseFolder" class="secondary">Izaberi folder</button></div></div>
           <input type="file" id="files" multiple hidden>
           <input type="file" id="folder" webkitdirectory multiple hidden>
@@ -54,7 +66,7 @@
           <p class="small">Do 50 MiB po fajlu, 200 MiB ukupno, 200 fajlova po zadatku. Za veće serije koristi ZIP-ove. Fajlovi se čuvaju u posebnoj Git grani.</p>
           <button type="button" id="clearFiles" class="ghost" hidden>Ukloni iz izbora</button>
         </div>
-        <div id="existingArea" hidden><label for="source">Putanja unutar input/</label><input id="source" value="example.py" placeholder="Year9.zip"><p class="small">Za prvi test izaberi example.py. Prazno polje renderuje kompletan input/.</p></div>
+        <div id="existingArea" hidden><label for="source">Putanja unutar input/</label><input id="source" value="example.py" placeholder="Year9.zip"><p class="small">Za prvi test izaberi example.py. Unesi konkretnu putanju, npr. real-life-courses/Year_06.zip.</p></div>
         <div class="two">
           <div><label for="resolution">Rezolucija</label><select id="resolution"><option value="854,480">480p Preview</option><option value="1280,720">720p HD</option><option value="1920,1080" selected>1080p Full HD</option><option value="2560,1440">1440p 2K</option><option value="3840,2160">2160p 4K</option><option value="1080,1920">1080 × 1920 Mobile</option><option value="dual">Oba formata: 1080p + Mobile 9:16</option></select></div>
           <div><label for="fps">FPS</label><select id="fps"><option value="15">15</option><option value="30" selected>30</option><option value="60">60</option></select></div>
@@ -63,7 +75,7 @@
         </div>
         <label for="scene">Određena Manim scena (opciono)</label><input id="scene" placeholder="NazivKlase" maxlength="100">
         <div class="two">
-          <div><label for="lesson">Broj QuestNest lekcije (opciono)</label><input id="lesson" type="number" min="1" max="999" placeholder="1 (prazno = sve)"></div>
+          <div id="manualLessonField"><label for="lesson">Broj lekcije (opciono)</label><input id="lesson" type="number" min="1" max="999" placeholder="1 (prazno = sve)"></div>
           <div><label for="narration">QuestNest naracija</label><select id="narration"><option value="original" selected>Original (iz skripte)</option><option value="silent">Tiho (cela lekcija)</option><option value="quick">Kratka tiha proba</option></select></div>
         </div>
         <p class="small">Originalni QuestNest paketi mogu koristiti internet Edge TTS iz samih skripti. Silent i quick su podržani samo za kompletan QuestNest kurs. Kratka proba nije cela lekcija.</p>

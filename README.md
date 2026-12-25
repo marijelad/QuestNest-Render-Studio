@@ -11,3 +11,5 @@ Render repository: https://github.com/marijelad/QuestNest-Manim-Renderer (javan 
 [Social publishing setup](https://github.com/marijelad/QuestNest-Manim-Renderer/blob/main/SOCIAL_SETUP_SR.md): YouTube, Facebook, Instagram, Pinterest. TikTok/X manual. All publishing is explicitly opt-in.
 
 [Real-Life Maths and mobile/landscape format setup](https://github.com/marijelad/QuestNest-Manim-Renderer/blob/main/REAL_LIFE_SETUP_SR.md).
+
+**Ugrađeni katalog:** 525 Real-Life Mathematics lekcija u renderer repo-u; izaberi godinu i naslov direktno. Gotovi opisi dostupni bez renderovanja.
